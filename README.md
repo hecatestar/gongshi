@@ -8,16 +8,17 @@
 
 - 支持上传图片、拖拽图片和粘贴截图
 - 同时生成 MathType 兼容代码和 LaTeX 代码
-- 可在页面中切换输出格式并一键复制
-- 支持在页面中临时输入任意账号的有效 Gemini API Key
-- `.env` 会被 Git 忽略，避免把 API Key 上传到 GitHub
+- 支持选择不同模型服务商
+- 支持 Google Gemini、OpenAI、Anthropic Claude 和 OpenAI 兼容接口
+- 可自定义模型名称和 OpenAI 兼容接口地址
+- API Key 只在本机使用，`.env` 会被 Git 忽略
 
 ## 使用前准备
 
 你需要先准备：
 
 - Node.js 18 或更高版本
-- 任意账号的有效 Gemini API Key
+- 至少一个支持图像输入的模型服务商 API Key
 
 ## 安装依赖
 
@@ -39,15 +40,28 @@ http://localhost:3000
 
 ## 使用方法
 
-1. 在页面的 `API Key` 输入框中输入任意有效的 Gemini API Key。
-2. 上传、拖拽或粘贴包含数学公式的截图。
-3. 点击 `开始转换`。
-4. 在 `MathType` 和 `LaTeX` 之间选择需要的结果。
-5. 点击复制按钮，将代码粘贴到 Word、MathType 或 LaTeX 编辑器中。
+1. 在页面中选择模型服务商。
+2. 确认或修改模型名称。
+3. 如果选择 `OpenAI 兼容接口`，填写对应服务商的接口地址，例如 `https://api.example.com/v1`。
+4. 输入所选服务商对应的 API Key。
+5. 上传、拖拽或粘贴包含数学公式的截图。
+6. 点击 `开始转换`。
+7. 在 `MathType` 和 `LaTeX` 之间选择需要的结果并复制。
+
+## 支持的服务商
+
+| 服务商 | 默认模型 | 接口类型 |
+| --- | --- | --- |
+| Google Gemini | `gemini-2.5-flash` | Gemini `generateContent` |
+| OpenAI | `gpt-4.1-mini` | OpenAI Responses API |
+| Anthropic Claude | `claude-sonnet-4-5` | Anthropic Messages API |
+| OpenAI 兼容接口 | 自行填写 | Chat Completions 兼容接口 |
+
+不同服务商的模型名称可能会变化。如果默认模型不可用，请在页面中换成你账号可用的视觉模型。
 
 ## API Key 配置
 
-推荐直接在页面输入 API Key，这样不会写入代码文件。当前版本使用 Google Gemini API，因此任意账号的有效 Gemini API Key 都可以使用，但其他服务商的 API Key 不能直接用于 Gemini 接口。
+推荐直接在页面输入 API Key，这样不会写入代码文件。
 
 如果你希望在本机固定配置，也可以复制 `.env.example` 为 `.env`：
 
@@ -55,23 +69,50 @@ http://localhost:3000
 Copy-Item .env.example .env
 ```
 
-然后填写：
+然后按需填写：
 
 ```env
 AUTO_OPEN=true
+
+API_KEY=
+
 GEMINI_MODEL=gemini-2.5-flash
-API_KEY=your_api_key_here
+GEMINI_API_KEY=
+
+OPENAI_MODEL=gpt-4.1-mini
+OPENAI_API_KEY=
+
+ANTHROPIC_MODEL=claude-sonnet-4-5
+ANTHROPIC_API_KEY=
+
+OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com/v1
+OPENAI_COMPATIBLE_MODEL=
+OPENAI_COMPATIBLE_API_KEY=
 ```
 
-`.env` 已经被 `.gitignore` 忽略，不会被提交到 GitHub。
+说明：
+
+- `API_KEY` 是通用备用 Key，会用于当前选择的服务商。
+- 更推荐使用服务商专属变量，例如 `GEMINI_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`。
+- `.env` 已经被 `.gitignore` 忽略，不会被提交到 GitHub。
+
+## OpenAI 兼容接口
+
+`OpenAI 兼容接口` 适合支持 Chat Completions 图像输入格式的服务商。你需要填写：
+
+- 接口地址：通常形如 `https://api.example.com/v1`
+- 模型名称：使用该服务商提供的视觉模型名称
+- API Key：该服务商的 Key
+
+并不是所有 OpenAI 兼容服务商都支持图像输入。如果请求失败，请确认服务商是否支持带 `image_url` 的 Chat Completions 请求。
 
 ## 安全说明
 
 - 不要把自己的 API Key 写进公开代码。
 - 不要上传包含隐私或敏感信息的截图。
-- API Key 在页面输入后，会发送到本机后端，再由本机后端请求 Gemini API。
+- 页面输入的 API Key 会发送到本机后端，再由本机后端请求所选服务商。
 - 如果把项目部署到公网，请重新设计密钥管理方式，不建议让公开页面直接收集用户 API Key。
-- Gemini API 可能产生费用，费用由 API Key 所属账号承担。
+- API 使用可能产生费用，费用由 API Key 所属账号承担。
 
 ## 常见问题
 
@@ -85,7 +126,7 @@ API_KEY=your_api_key_here
 
 ### 任何 API Key 都能用吗？
 
-任意账号的有效 Gemini API Key 都可以使用，项目不绑定作者自己的 Key，也不限制具体账号。OpenAI、Claude 等其他服务商的 API Key 不能直接用于当前 Gemini 接口。
+不是同一个输入框里“所有平台 Key 都混用”。你需要先选择对应服务商，再输入该服务商的 API Key。比如选择 OpenAI 就填 OpenAI Key，选择 Anthropic Claude 就填 Anthropic Key。
 
 ### MathType 和 LaTeX 结果为什么不完全一样？
 
@@ -96,6 +137,8 @@ API_KEY=your_api_key_here
 - Node.js
 - Express
 - Google Gemini API
+- OpenAI Responses API
+- Anthropic Messages API
 - HTML / CSS / JavaScript
 
 ---
@@ -108,14 +151,15 @@ A locally running formula recognition tool that converts mathematical formulas f
 
 - Upload, drag, or paste formula screenshots
 - Generate both MathType-compatible output and LaTeX output
-- Switch between output formats and copy the selected result
-- Enter any valid Gemini API key directly in the local web interface
-- Keep local `.env` files out of GitHub with `.gitignore`
+- Choose between multiple AI providers
+- Supports Google Gemini, OpenAI, Anthropic Claude, and OpenAI-compatible endpoints
+- Customize model names and OpenAI-compatible base URLs
+- Keep API keys local with `.env` ignored by Git
 
 ## Requirements
 
 - Node.js 18 or later
-- Any valid Gemini API key
+- At least one API key for a provider/model that supports image input
 
 ## Installation
 
@@ -137,30 +181,56 @@ http://localhost:3000
 
 ## How To Use
 
-1. Enter any valid Gemini API key in the `API Key` field.
-2. Upload, drag, or paste a screenshot that contains a math formula.
-3. Click `开始转换`.
-4. Choose `MathType` or `LaTeX`.
-5. Copy the generated code into Word, MathType, or a LaTeX editor.
+1. Select a provider on the page.
+2. Confirm or edit the model name.
+3. If you choose `OpenAI Compatible`, enter the provider base URL.
+4. Enter the API key for the selected provider.
+5. Upload, drag, or paste a formula screenshot.
+6. Click `开始转换`.
+7. Choose `MathType` or `LaTeX`, then copy the result.
+
+## Supported Providers
+
+| Provider | Default model | API type |
+| --- | --- | --- |
+| Google Gemini | `gemini-2.5-flash` | Gemini `generateContent` |
+| OpenAI | `gpt-4.1-mini` | OpenAI Responses API |
+| Anthropic Claude | `claude-sonnet-4-5` | Anthropic Messages API |
+| OpenAI Compatible | User-defined | Chat Completions-compatible endpoint |
+
+Provider model names may change. If a default model is unavailable, replace it with a vision-capable model available to your account.
 
 ## API Key Notes
 
-You can enter the API key directly on the page. The key is not written to project files. This version uses the Google Gemini API, so any valid Gemini API key from any account can be used. API keys from other providers cannot be used directly with the Gemini endpoint.
+You can enter the API key directly on the page. The key is not written to project files.
 
-For local repeated use, copy `.env.example` to `.env` and fill in your own key:
+For local repeated use, copy `.env.example` to `.env` and fill in provider-specific keys:
 
 ```env
 AUTO_OPEN=true
+
+API_KEY=
+
 GEMINI_MODEL=gemini-2.5-flash
-API_KEY=your_api_key_here
+GEMINI_API_KEY=
+
+OPENAI_MODEL=gpt-4.1-mini
+OPENAI_API_KEY=
+
+ANTHROPIC_MODEL=claude-sonnet-4-5
+ANTHROPIC_API_KEY=
+
+OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com/v1
+OPENAI_COMPATIBLE_MODEL=
+OPENAI_COMPATIBLE_API_KEY=
 ```
 
 The `.env` file is ignored by Git.
 
 ## Safety Notes
 
-- Do not commit API Keys to public repositories.
+- Do not commit API keys to public repositories.
 - Do not upload screenshots that contain private or sensitive information.
-- When entered on the page, the API Key is sent to the local backend and then used to call the Gemini API.
+- The API key entered on the page is sent to the local backend and then used to call the selected provider.
 - If you deploy this project publicly, redesign the key management flow first.
-- Gemini API usage may incur costs on the account that owns the API Key.
+- API usage may incur costs on the account that owns the selected API key.

@@ -130,16 +130,32 @@
       background: #f8fbff;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
-    .api-row {
+    .provider-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      align-items: center;
     }
 
+    .provider-field,
+    .base-url-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .provider-field label,
+    .base-url-field label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .provider-field input,
+    .provider-field select,
+    .base-url-field input,
     .api-row input {
       width: 100%;
       min-width: 0;
@@ -152,9 +168,32 @@
       font-family: Consolas, "Microsoft YaHei", sans-serif;
     }
 
+    .provider-field select {
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat: no-repeat;
+      padding-right: 32px;
+    }
+
+    .provider-field input:focus,
+    .provider-field select:focus,
+    .base-url-field input:focus,
     .api-row input:focus {
       outline: 2px solid rgba(26, 115, 232, 0.2);
       border-color: var(--accent);
+    }
+
+    .base-url-field.hidden {
+      display: none;
+    }
+
+    .api-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
     }
 
     .api-hint {
@@ -304,6 +343,10 @@
       .card {
         grid-template-columns: 1fr;
       }
+
+      .provider-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -317,12 +360,32 @@
     <section class="card">
       <div class="panel">
         <div class="api-box">
+          <strong>模型服务商</strong>
+          <div class="provider-grid">
+            <div class="provider-field">
+              <label for="providerSelect">服务商</label>
+              <select id="providerSelect">
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="openai-compatible">OpenAI 兼容接口</option>
+              </select>
+            </div>
+            <div class="provider-field">
+              <label for="modelInput">模型</label>
+              <input id="modelInput" type="text" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+          <div id="baseUrlField" class="base-url-field hidden">
+            <label for="baseUrlInput">接口地址</label>
+            <input id="baseUrlInput" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/v1" />
+          </div>
           <label for="apiKeyInput"><strong>API Key</strong></label>
           <div class="api-row">
-            <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="输入任意有效的 Gemini API Key" />
+            <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="输入所选服务商的 API Key" />
             <button id="toggleApiBtn" class="ghost" type="button">显示</button>
           </div>
-          <div id="apiHint" class="api-hint">支持任意账号的有效 Gemini API Key；只会发送到本机后端用于本次转换，不会写入代码文件。</div>
+          <div id="apiHint" class="api-hint">选择服务商后输入对应 API Key；只会发送到本机后端用于本次转换，不会写入代码文件。</div>
         </div>
 
         <div id="upload" class="upload" role="button" tabindex="0">
@@ -375,6 +438,10 @@
     const copyBtn = document.getElementById("copyBtn");
     const copyStatus = document.getElementById("copyStatus");
     const status = document.getElementById("status");
+    const providerSelect = document.getElementById("providerSelect");
+    const modelInput = document.getElementById("modelInput");
+    const baseUrlField = document.getElementById("baseUrlField");
+    const baseUrlInput = document.getElementById("baseUrlInput");
     const apiKeyInput = document.getElementById("apiKeyInput");
     const toggleApiBtn = document.getElementById("toggleApiBtn");
     const apiHint = document.getElementById("apiHint");
@@ -383,11 +450,39 @@
 
     let currentFile = null;
     let currentBase64 = "";
-    let serverHasKey = false;
+    let serverKeys = {};
     let selectedFormat = "mathType";
     let results = {
       mathType: "",
       latex: ""
+    };
+
+    const providerDefaults = {
+      gemini: {
+        label: "Google Gemini",
+        model: "gemini-2.5-flash",
+        keyPlaceholder: "输入 Gemini API Key",
+        hint: "使用 Google Gemini API 识别公式。"
+      },
+      openai: {
+        label: "OpenAI",
+        model: "gpt-4.1-mini",
+        keyPlaceholder: "输入 OpenAI API Key",
+        hint: "使用 OpenAI Responses API 识别公式。"
+      },
+      anthropic: {
+        label: "Anthropic Claude",
+        model: "claude-sonnet-4-5",
+        keyPlaceholder: "输入 Anthropic API Key",
+        hint: "使用 Anthropic Messages API 识别公式。"
+      },
+      "openai-compatible": {
+        label: "OpenAI 兼容接口",
+        model: "",
+        baseUrl: "https://api.openai.com/v1",
+        keyPlaceholder: "输入兼容服务商的 API Key",
+        hint: "适用于支持 Chat Completions 图像输入的 OpenAI 兼容服务商。"
+      }
     };
 
     const formatLabels = {
@@ -408,13 +503,37 @@
         const response = await fetch("/api/health");
         if (!response.ok) return;
         const data = await response.json();
-        serverHasKey = Boolean(data.hasServerKey);
-        if (serverHasKey) {
-          apiHint.textContent = "已检测到本机 .env 中的 API Key，也可以在这里临时输入其他有效 Key 覆盖。";
-        }
+        const providers = data.providers || {};
+        Object.entries(providers).forEach(([id, provider]) => {
+          if (!providerDefaults[id]) return;
+          providerDefaults[id].model = provider.defaultModel || providerDefaults[id].model;
+          providerDefaults[id].baseUrl = provider.defaultBaseUrl || providerDefaults[id].baseUrl;
+          serverKeys[id] = Boolean(provider.hasServerKey);
+        });
+        updateProviderFields(false);
       } catch (err) {
         // The convert request will show the actionable error if the server is unavailable.
       }
+    }
+
+    function updateProviderFields(keepCurrentModel = false) {
+      const provider = providerSelect.value;
+      const defaults = providerDefaults[provider] || providerDefaults.gemini;
+
+      if (!keepCurrentModel || !modelInput.value.trim()) {
+        modelInput.value = defaults.model || "";
+      }
+
+      modelInput.placeholder = defaults.model ? `默认：${defaults.model}` : "输入模型名称";
+      apiKeyInput.placeholder = defaults.keyPlaceholder;
+      baseUrlField.classList.toggle("hidden", provider !== "openai-compatible");
+      if (provider === "openai-compatible") {
+        baseUrlInput.value = baseUrlInput.value || defaults.baseUrl || "";
+      }
+
+      apiHint.textContent = serverKeys[provider]
+        ? `已检测到本机 .env 中的 ${defaults.label} API Key，也可以在这里临时覆盖。`
+        : `${defaults.hint} API Key 只用于本次本机转换，不会写入代码文件。`;
     }
 
     function getSelectedOutput() {
@@ -554,9 +673,25 @@
       if (!currentBase64) return;
 
       const apiKey = apiKeyInput.value.trim();
-      if (!apiKey && !serverHasKey) {
-        showStatus("请先输入 API Key", false);
+      const provider = providerSelect.value;
+      const model = modelInput.value.trim();
+      const baseUrl = baseUrlInput.value.trim();
+
+      if (!apiKey && !serverKeys[provider]) {
+        showStatus("请先输入所选服务商的 API Key", false);
         apiKeyInput.focus();
+        return;
+      }
+
+      if (!model) {
+        showStatus("请先输入模型名称", false);
+        modelInput.focus();
+        return;
+      }
+
+      if (provider === "openai-compatible" && !baseUrl) {
+        showStatus("请先输入 OpenAI 兼容接口地址", false);
+        baseUrlInput.focus();
         return;
       }
 
@@ -572,6 +707,9 @@
           body: JSON.stringify({
             imageBase64: base64Data,
             mimeType: currentFile?.type || "image/png",
+            provider,
+            model,
+            baseUrl,
             apiKey
           })
         });
@@ -592,6 +730,13 @@
       } finally {
         convertBtn.disabled = false;
       }
+    });
+
+    providerSelect.addEventListener("change", () => {
+      apiKeyInput.value = "";
+      baseUrlInput.value = "";
+      updateProviderFields(false);
+      resetStatus();
     });
 
     async function copyPlainText(text) {
@@ -645,6 +790,7 @@
 
     clearBtn.addEventListener("click", clearAll);
     resetResults();
+    updateProviderFields(false);
     loadServerStatus();
   </script>
 </body>

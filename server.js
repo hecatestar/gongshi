@@ -9,9 +9,32 @@ if (process.pkg) {
 const envPath = path.join(process.cwd(), ".env");
 dotenv.config({ path: envPath });
 
-const SERVER_API_KEY = process.env.API_KEY || process.env.GEMINI_API_KEY || "";
-const MODEL = process.env.GEMINI_MODEL || "gemini-1.5-flash";
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+const GENERIC_API_KEY = process.env.API_KEY || "";
+const PROVIDER_CONFIG = {
+  gemini: {
+    label: "Google Gemini",
+    defaultModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    apiKey: process.env.GEMINI_API_KEY || GENERIC_API_KEY
+  },
+  openai: {
+    label: "OpenAI",
+    defaultModel: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+    apiKey: process.env.OPENAI_API_KEY || GENERIC_API_KEY
+  },
+  anthropic: {
+    label: "Anthropic Claude",
+    defaultModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
+    apiKey: process.env.ANTHROPIC_API_KEY || GENERIC_API_KEY
+  },
+  "openai-compatible": {
+    label: "OpenAI Compatible",
+    defaultModel: process.env.OPENAI_COMPATIBLE_MODEL || "",
+    defaultBaseUrl: process.env.OPENAI_COMPATIBLE_BASE_URL || "https://api.openai.com/v1",
+    apiKey: process.env.OPENAI_COMPATIBLE_API_KEY || GENERIC_API_KEY
+  }
+};
+
+const SUPPORTED_PROVIDERS = Object.keys(PROVIDER_CONFIG);
 const PROMPT = `你是一个识别图像中数学公式的专家。请提取这张图片中的数学公式，并同时生成两种输出：
 
 1. MathType：可直接兼容并粘贴到 Word 的 MathType 中的公式代码，优先输出干净、标准的 MathML；如果无法可靠生成 MathML，可输出 MathType 兼容的公式代码。
@@ -69,6 +92,241 @@ function parseConversionResult(text) {
   };
 }
 
+function normalizeProvider(provider) {
+  return SUPPORTED_PROVIDERS.includes(provider) ? provider : "gemini";
+}
+
+function normalizeBaseUrl(value) {
+  return String(value || "").trim().replace(/\/+$/, "");
+}
+
+function normalizeGeminiModel(model) {
+  return String(model || "").trim().replace(/^models\//, "");
+}
+
+function getProviderSettings(body) {
+  const provider = normalizeProvider(body?.provider);
+  const config = PROVIDER_CONFIG[provider];
+  const apiKey = String(body?.apiKey || config.apiKey || "").trim();
+  const model = String(body?.model || config.defaultModel || "").trim();
+  const baseUrl = provider === "openai-compatible"
+    ? normalizeBaseUrl(body?.baseUrl || config.defaultBaseUrl)
+    : "";
+
+  return {
+    provider,
+    label: config.label,
+    apiKey,
+    model,
+    baseUrl
+  };
+}
+
+function getOpenAIResponseText(data) {
+  if (typeof data?.output_text === "string") {
+    return data.output_text;
+  }
+
+  if (Array.isArray(data?.output)) {
+    return data.output
+      .flatMap((item) => Array.isArray(item.content) ? item.content : [])
+      .map((content) => {
+        if (typeof content?.text === "string") return content.text;
+        if (typeof content?.content === "string") return content.content;
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  return "";
+}
+
+function getChatCompletionText(data) {
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content === "string") {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (typeof part?.text === "string") return part.text;
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  return "";
+}
+
+function getAnthropicText(data) {
+  if (!Array.isArray(data?.content)) {
+    return "";
+  }
+  return data.content
+    .map((part) => part?.type === "text" ? part.text : "")
+    .filter(Boolean)
+    .join("\n");
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`${response.status} ${text}`);
+  }
+
+  return text ? JSON.parse(text) : {};
+}
+
+async function convertWithGemini({ apiKey, model, imageBase64, mimeType }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(normalizeGeminiModel(model))}:generateContent`;
+  const data = await fetchJson(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: PROMPT },
+            {
+              inline_data: {
+                mime_type: mimeType,
+                data: imageBase64
+              }
+            }
+          ]
+        }
+      ]
+    })
+  });
+
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+}
+
+async function convertWithOpenAI({ apiKey, model, imageBase64, mimeType }) {
+  const data = await fetchJson("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: PROMPT },
+            {
+              type: "input_image",
+              image_url: `data:${mimeType};base64,${imageBase64}`,
+              detail: "high"
+            }
+          ]
+        }
+      ]
+    })
+  });
+
+  return getOpenAIResponseText(data);
+}
+
+async function convertWithAnthropic({ apiKey, model, imageBase64, mimeType }) {
+  const data = await fetchJson("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01"
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 4096,
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: mimeType,
+                data: imageBase64
+              }
+            },
+            { type: "text", text: PROMPT }
+          ]
+        }
+      ]
+    })
+  });
+
+  return getAnthropicText(data);
+}
+
+async function convertWithOpenAICompatible({ apiKey, model, baseUrl, imageBase64, mimeType }) {
+  const data = await fetchJson(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: PROMPT },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${mimeType};base64,${imageBase64}`,
+                detail: "high"
+              }
+            }
+          ]
+        }
+      ],
+      temperature: 0
+    })
+  });
+
+  return getChatCompletionText(data);
+}
+
+async function convertFormula(settings, imageBase64, mimeType) {
+  const request = {
+    apiKey: settings.apiKey,
+    model: settings.model,
+    baseUrl: settings.baseUrl,
+    imageBase64,
+    mimeType
+  };
+
+  if (settings.provider === "gemini") {
+    return convertWithGemini(request);
+  }
+  if (settings.provider === "openai") {
+    return convertWithOpenAI(request);
+  }
+  if (settings.provider === "anthropic") {
+    return convertWithAnthropic(request);
+  }
+  if (settings.provider === "openai-compatible") {
+    return convertWithOpenAICompatible(request);
+  }
+
+  throw new Error(`Unsupported provider: ${settings.provider}`);
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const AUTO_OPEN = process.env.AUTO_OPEN !== "false";
@@ -77,62 +335,51 @@ app.use(express.json({ limit: "12mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => {
+  const providers = Object.fromEntries(
+    Object.entries(PROVIDER_CONFIG).map(([id, config]) => [
+      id,
+      {
+        label: config.label,
+        defaultModel: config.defaultModel,
+        defaultBaseUrl: config.defaultBaseUrl || "",
+        hasServerKey: Boolean(config.apiKey)
+      }
+    ])
+  );
+
   res.json({
-    provider: "google-gemini",
-    model: MODEL,
-    hasServerKey: Boolean(SERVER_API_KEY),
+    defaultProvider: "gemini",
+    providers,
     acceptsClientKey: true
   });
 });
 
 app.post("/api/convert", async (req, res) => {
-  const { imageBase64, mimeType, apiKey } = req.body || {};
-  const requestApiKey = String(apiKey || SERVER_API_KEY).trim();
+  const { imageBase64, mimeType } = req.body || {};
+  const settings = getProviderSettings(req.body || {});
 
-  if (!requestApiKey) {
-    return res.status(400).send("Missing API key. Please enter any valid Gemini API key on the page or configure API_KEY.");
+  if (!settings.apiKey) {
+    return res.status(400).send(`Missing API key for ${settings.label}. Please enter it on the page or configure it in .env.`);
+  }
+
+  if (!settings.model) {
+    return res.status(400).send(`Missing model for ${settings.label}. Please enter a model name.`);
+  }
+
+  if (settings.provider === "openai-compatible" && !settings.baseUrl) {
+    return res.status(400).send("Missing base URL for OpenAI compatible provider.");
   }
 
   if (!imageBase64) {
     return res.status(400).send("Missing imageBase64");
   }
 
-  const body = {
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { text: PROMPT },
-          {
-            inline_data: {
-              mime_type: mimeType || "image/png",
-              data: imageBase64
-            }
-          }
-        ]
-      }
-    ]
-  };
-
   try {
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": requestApiKey
-      },
-      body: JSON.stringify(body)
-    });
-
-    if (!response.ok) {
-      const text = await response.text();
-      return res.status(response.status).send(text);
-    }
-
-    const data = await response.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const text = await convertFormula(settings, imageBase64, mimeType || "image/png");
     const result = parseConversionResult(text);
     return res.json({
+      provider: settings.provider,
+      model: settings.model,
       mathType: result.mathType,
       latex: result.latex,
       text: result.mathType || result.latex || result.raw
