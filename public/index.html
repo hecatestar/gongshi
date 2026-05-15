@@ -317,12 +317,12 @@
     <section class="card">
       <div class="panel">
         <div class="api-box">
-          <label for="apiKeyInput"><strong>Gemini API Key</strong></label>
+          <label for="apiKeyInput"><strong>API Key</strong></label>
           <div class="api-row">
-            <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="在本机输入 API Key" />
+            <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="输入任意有效的 Gemini API Key" />
             <button id="toggleApiBtn" class="ghost" type="button">显示</button>
           </div>
-          <div id="apiHint" class="api-hint">API Key 只会发送到本机后端用于本次转换，不会写入代码文件。</div>
+          <div id="apiHint" class="api-hint">支持任意账号的有效 Gemini API Key；只会发送到本机后端用于本次转换，不会写入代码文件。</div>
         </div>
 
         <div id="upload" class="upload" role="button" tabindex="0">
@@ -410,7 +410,7 @@
         const data = await response.json();
         serverHasKey = Boolean(data.hasServerKey);
         if (serverHasKey) {
-          apiHint.textContent = "已检测到本机 .env 中的 API Key，也可以在这里临时覆盖。";
+          apiHint.textContent = "已检测到本机 .env 中的 API Key，也可以在这里临时输入其他有效 Key 覆盖。";
         }
       } catch (err) {
         // The convert request will show the actionable error if the server is unavailable.
@@ -555,7 +555,7 @@
 
       const apiKey = apiKeyInput.value.trim();
       if (!apiKey && !serverHasKey) {
-        showStatus("请先输入 Gemini API Key", false);
+        showStatus("请先输入 API Key", false);
         apiKeyInput.focus();
         return;
       }

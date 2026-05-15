@@ -9,7 +9,7 @@ if (process.pkg) {
 const envPath = path.join(process.cwd(), ".env");
 dotenv.config({ path: envPath });
 
-const SERVER_API_KEY = process.env.GEMINI_API_KEY || "";
+const SERVER_API_KEY = process.env.API_KEY || process.env.GEMINI_API_KEY || "";
 const MODEL = process.env.GEMINI_MODEL || "gemini-1.5-flash";
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const PROMPT = `你是一个识别图像中数学公式的专家。请提取这张图片中的数学公式，并同时生成两种输出：
@@ -90,7 +90,7 @@ app.post("/api/convert", async (req, res) => {
   const requestApiKey = String(apiKey || SERVER_API_KEY).trim();
 
   if (!requestApiKey) {
-    return res.status(400).send("Missing Gemini API key. Please enter it on the page or configure GEMINI_API_KEY.");
+    return res.status(400).send("Missing API key. Please enter any valid Gemini API key on the page or configure API_KEY.");
   }
 
   if (!imageBase64) {

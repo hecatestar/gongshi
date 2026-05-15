@@ -9,7 +9,7 @@
 - 支持上传图片、拖拽图片和粘贴截图
 - 同时生成 MathType 兼容代码和 LaTeX 代码
 - 可在页面中切换输出格式并一键复制
-- 支持在页面中临时输入 Gemini API Key
+- 支持在页面中临时输入任意账号的有效 Gemini API Key
 - `.env` 会被 Git 忽略，避免把 API Key 上传到 GitHub
 
 ## 使用前准备
@@ -17,7 +17,7 @@
 你需要先准备：
 
 - Node.js 18 或更高版本
-- 一个可用的 Gemini API Key
+- 任意账号的有效 Gemini API Key
 
 ## 安装依赖
 
@@ -39,7 +39,7 @@ http://localhost:3000
 
 ## 使用方法
 
-1. 在页面的 `Gemini API Key` 输入框中输入自己的 API Key。
+1. 在页面的 `API Key` 输入框中输入任意有效的 Gemini API Key。
 2. 上传、拖拽或粘贴包含数学公式的截图。
 3. 点击 `开始转换`。
 4. 在 `MathType` 和 `LaTeX` 之间选择需要的结果。
@@ -47,7 +47,7 @@ http://localhost:3000
 
 ## API Key 配置
 
-推荐直接在页面输入 API Key，这样不会写入代码文件。
+推荐直接在页面输入 API Key，这样不会写入代码文件。当前版本使用 Google Gemini API，因此任意账号的有效 Gemini API Key 都可以使用，但其他服务商的 API Key 不能直接用于 Gemini 接口。
 
 如果你希望在本机固定配置，也可以复制 `.env.example` 为 `.env`：
 
@@ -60,7 +60,7 @@ Copy-Item .env.example .env
 ```env
 AUTO_OPEN=true
 GEMINI_MODEL=gemini-2.5-flash
-GEMINI_API_KEY=your_api_key_here
+API_KEY=your_api_key_here
 ```
 
 `.env` 已经被 `.gitignore` 忽略，不会被提交到 GitHub。
@@ -82,6 +82,10 @@ GEMINI_API_KEY=your_api_key_here
 ### 必须填写 `.env` 吗？
 
 不必须。你可以只在页面中输入 API Key。`.env` 主要适合自己本机长期使用。
+
+### 任何 API Key 都能用吗？
+
+任意账号的有效 Gemini API Key 都可以使用，项目不绑定作者自己的 Key，也不限制具体账号。OpenAI、Claude 等其他服务商的 API Key 不能直接用于当前 Gemini 接口。
 
 ### MathType 和 LaTeX 结果为什么不完全一样？
 
@@ -105,13 +109,13 @@ A locally running formula recognition tool that converts mathematical formulas f
 - Upload, drag, or paste formula screenshots
 - Generate both MathType-compatible output and LaTeX output
 - Switch between output formats and copy the selected result
-- Enter a Gemini API Key directly in the local web interface
+- Enter any valid Gemini API key directly in the local web interface
 - Keep local `.env` files out of GitHub with `.gitignore`
 
 ## Requirements
 
 - Node.js 18 or later
-- A Gemini API Key
+- Any valid Gemini API key
 
 ## Installation
 
@@ -133,7 +137,7 @@ http://localhost:3000
 
 ## How To Use
 
-1. Enter your Gemini API Key on the page.
+1. Enter any valid Gemini API key in the `API Key` field.
 2. Upload, drag, or paste a screenshot that contains a math formula.
 3. Click `开始转换`.
 4. Choose `MathType` or `LaTeX`.
@@ -141,14 +145,14 @@ http://localhost:3000
 
 ## API Key Notes
 
-You can enter the API Key directly on the page. The key is not written to project files.
+You can enter the API key directly on the page. The key is not written to project files. This version uses the Google Gemini API, so any valid Gemini API key from any account can be used. API keys from other providers cannot be used directly with the Gemini endpoint.
 
 For local repeated use, copy `.env.example` to `.env` and fill in your own key:
 
 ```env
 AUTO_OPEN=true
 GEMINI_MODEL=gemini-2.5-flash
-GEMINI_API_KEY=your_api_key_here
+API_KEY=your_api_key_here
 ```
 
 The `.env` file is ignored by Git.
