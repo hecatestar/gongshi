@@ -1,0 +1,26 @@
+﻿{
+  "name": "math-formula-extractor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Image to MathType formula extractor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:exe": "pkg . --targets node18-win-x64 --output dist/math-formula-extractor.exe"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "pkg": "^5.8.1"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ]
+  }
+}
