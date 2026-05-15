@@ -2,7 +2,7 @@
   "name": "math-formula-extractor",
   "version": "1.0.0",
   "private": true,
-  "description": "Image to MathType formula extractor",
+  "description": "Convert formula screenshots to MathType-compatible code and LaTeX.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
