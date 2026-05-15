@@ -9,7 +9,7 @@
 - 支持上传图片、拖拽图片和粘贴截图
 - 同时生成 MathType 兼容代码和 LaTeX 代码
 - 支持选择不同模型服务商
-- 支持 Google Gemini、OpenAI、Anthropic Claude 和 OpenAI 兼容接口
+- 支持 Google Gemini、OpenAI、Anthropic Claude、豆包、通义千问、智谱、SiliconFlow、OpenRouter、DeepSeek 和自定义 OpenAI 兼容接口
 - 可自定义模型名称和 OpenAI 兼容接口地址
 - API Key 只在本机使用，`.env` 会被 Git 忽略
 
@@ -55,9 +55,15 @@ http://localhost:3000
 | Google Gemini | `gemini-2.5-flash` | Gemini `generateContent` |
 | OpenAI | `gpt-4.1-mini` | OpenAI Responses API |
 | Anthropic Claude | `claude-sonnet-4-5` | Anthropic Messages API |
-| OpenAI 兼容接口 | 自行填写 | Chat Completions 兼容接口 |
+| 豆包 / 火山方舟 | `doubao-seed-1-6-vision-250815` | OpenAI 兼容 Chat Completions |
+| 通义千问 / DashScope | `qwen-vl-plus` | OpenAI 兼容 Chat Completions |
+| 智谱 GLM | `glm-4v-flash` | OpenAI 兼容 Chat Completions |
+| SiliconFlow | `Qwen/Qwen2.5-VL-72B-Instruct` | OpenAI 兼容 Chat Completions |
+| OpenRouter | `openai/gpt-4o-mini` | OpenAI 兼容 Chat Completions |
+| DeepSeek | `deepseek-chat` | OpenAI 兼容 Chat Completions |
+| 自定义 OpenAI 兼容接口 | 自行填写 | OpenAI 兼容 Chat Completions |
 
-不同服务商的模型名称可能会变化。如果默认模型不可用，请在页面中换成你账号可用的视觉模型。
+不同服务商的模型名称可能会变化。如果默认模型不可用，请在页面中换成你账号可用的视觉模型。DeepSeek 官方 API 通常是文本模型，截图识别需要模型或兼容接口支持图片输入，否则会失败。
 
 ## API Key 配置
 
@@ -85,6 +91,30 @@ OPENAI_API_KEY=
 ANTHROPIC_MODEL=claude-sonnet-4-5
 ANTHROPIC_API_KEY=
 
+DOUBAO_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+DOUBAO_MODEL=doubao-seed-1-6-vision-250815
+DOUBAO_API_KEY=
+
+DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+DASHSCOPE_MODEL=qwen-vl-plus
+DASHSCOPE_API_KEY=
+
+ZHIPU_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+ZHIPU_MODEL=glm-4v-flash
+ZHIPU_API_KEY=
+
+SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+SILICONFLOW_MODEL=Qwen/Qwen2.5-VL-72B-Instruct
+SILICONFLOW_API_KEY=
+
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_MODEL=openai/gpt-4o-mini
+OPENROUTER_API_KEY=
+
+DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_API_KEY=
+
 OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com/v1
 OPENAI_COMPATIBLE_MODEL=
 OPENAI_COMPATIBLE_API_KEY=
@@ -98,13 +128,13 @@ OPENAI_COMPATIBLE_API_KEY=
 
 ## OpenAI 兼容接口
 
-`OpenAI 兼容接口` 适合支持 Chat Completions 图像输入格式的服务商。你需要填写：
+`OpenAI 兼容接口` 适合支持 Chat Completions 图像输入格式的服务商。豆包、通义千问、智谱、SiliconFlow、OpenRouter、DeepSeek 等预设也使用这一类接口格式。你需要填写：
 
 - 接口地址：通常形如 `https://api.example.com/v1`
 - 模型名称：使用该服务商提供的视觉模型名称
 - API Key：该服务商的 Key
 
-并不是所有 OpenAI 兼容服务商都支持图像输入。如果请求失败，请确认服务商是否支持带 `image_url` 的 Chat Completions 请求。
+并不是所有 OpenAI 兼容服务商都支持图像输入。如果请求失败，请确认服务商是否支持带 `image_url` 的 Chat Completions 请求，以及所选模型是否为视觉模型。
 
 ## 安全说明
 
@@ -126,7 +156,7 @@ OPENAI_COMPATIBLE_API_KEY=
 
 ### 任何 API Key 都能用吗？
 
-不是同一个输入框里“所有平台 Key 都混用”。你需要先选择对应服务商，再输入该服务商的 API Key。比如选择 OpenAI 就填 OpenAI Key，选择 Anthropic Claude 就填 Anthropic Key。
+不是同一个输入框里“所有平台 Key 都混用”。你需要先选择对应服务商，再输入该服务商的 API Key。比如选择豆包就填火山方舟 Key，选择 DeepSeek 就填 DeepSeek Key，选择 Anthropic Claude 就填 Anthropic Key。
 
 ### MathType 和 LaTeX 结果为什么不完全一样？
 
@@ -152,7 +182,7 @@ A locally running formula recognition tool that converts mathematical formulas f
 - Upload, drag, or paste formula screenshots
 - Generate both MathType-compatible output and LaTeX output
 - Choose between multiple AI providers
-- Supports Google Gemini, OpenAI, Anthropic Claude, and OpenAI-compatible endpoints
+- Supports Google Gemini, OpenAI, Anthropic Claude, Doubao, Qwen/DashScope, Zhipu GLM, SiliconFlow, OpenRouter, DeepSeek, and custom OpenAI-compatible endpoints
 - Customize model names and OpenAI-compatible base URLs
 - Keep API keys local with `.env` ignored by Git
 
@@ -196,9 +226,15 @@ http://localhost:3000
 | Google Gemini | `gemini-2.5-flash` | Gemini `generateContent` |
 | OpenAI | `gpt-4.1-mini` | OpenAI Responses API |
 | Anthropic Claude | `claude-sonnet-4-5` | Anthropic Messages API |
-| OpenAI Compatible | User-defined | Chat Completions-compatible endpoint |
+| Doubao / Volcano Ark | `doubao-seed-1-6-vision-250815` | OpenAI-compatible Chat Completions |
+| Qwen / DashScope | `qwen-vl-plus` | OpenAI-compatible Chat Completions |
+| Zhipu GLM | `glm-4v-flash` | OpenAI-compatible Chat Completions |
+| SiliconFlow | `Qwen/Qwen2.5-VL-72B-Instruct` | OpenAI-compatible Chat Completions |
+| OpenRouter | `openai/gpt-4o-mini` | OpenAI-compatible Chat Completions |
+| DeepSeek | `deepseek-chat` | OpenAI-compatible Chat Completions |
+| Custom OpenAI Compatible | User-defined | OpenAI-compatible Chat Completions |
 
-Provider model names may change. If a default model is unavailable, replace it with a vision-capable model available to your account.
+Provider model names may change. If a default model is unavailable, replace it with a vision-capable model available to your account. Official DeepSeek API models are usually text-only; screenshot recognition requires image input support.
 
 ## API Key Notes
 
@@ -219,6 +255,30 @@ OPENAI_API_KEY=
 
 ANTHROPIC_MODEL=claude-sonnet-4-5
 ANTHROPIC_API_KEY=
+
+DOUBAO_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+DOUBAO_MODEL=doubao-seed-1-6-vision-250815
+DOUBAO_API_KEY=
+
+DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+DASHSCOPE_MODEL=qwen-vl-plus
+DASHSCOPE_API_KEY=
+
+ZHIPU_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+ZHIPU_MODEL=glm-4v-flash
+ZHIPU_API_KEY=
+
+SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+SILICONFLOW_MODEL=Qwen/Qwen2.5-VL-72B-Instruct
+SILICONFLOW_API_KEY=
+
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_MODEL=openai/gpt-4o-mini
+OPENROUTER_API_KEY=
+
+DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_API_KEY=
 
 OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com/v1
 OPENAI_COMPATIBLE_MODEL=

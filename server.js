@@ -13,24 +13,81 @@ const GENERIC_API_KEY = process.env.API_KEY || "";
 const PROVIDER_CONFIG = {
   gemini: {
     label: "Google Gemini",
+    kind: "gemini",
     defaultModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    apiKey: process.env.GEMINI_API_KEY || GENERIC_API_KEY
+    apiKey: process.env.GEMINI_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
   },
   openai: {
     label: "OpenAI",
+    kind: "openai-responses",
     defaultModel: process.env.OPENAI_MODEL || "gpt-4.1-mini",
-    apiKey: process.env.OPENAI_API_KEY || GENERIC_API_KEY
+    apiKey: process.env.OPENAI_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
   },
   anthropic: {
     label: "Anthropic Claude",
+    kind: "anthropic",
     defaultModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
-    apiKey: process.env.ANTHROPIC_API_KEY || GENERIC_API_KEY
+    apiKey: process.env.ANTHROPIC_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
+  },
+  doubao: {
+    label: "豆包 / 火山方舟",
+    kind: "openai-compatible",
+    defaultModel: process.env.DOUBAO_MODEL || "doubao-seed-1-6-vision-250815",
+    defaultBaseUrl: process.env.DOUBAO_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3",
+    apiKey: process.env.DOUBAO_API_KEY || process.env.ARK_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
+  },
+  qwen: {
+    label: "通义千问 / DashScope",
+    kind: "openai-compatible",
+    defaultModel: process.env.QWEN_MODEL || process.env.DASHSCOPE_MODEL || "qwen-vl-plus",
+    defaultBaseUrl: process.env.QWEN_BASE_URL || process.env.DASHSCOPE_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    apiKey: process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
+  },
+  zhipu: {
+    label: "智谱 GLM",
+    kind: "openai-compatible",
+    defaultModel: process.env.ZHIPU_MODEL || "glm-4v-flash",
+    defaultBaseUrl: process.env.ZHIPU_BASE_URL || "https://open.bigmodel.cn/api/paas/v4",
+    apiKey: process.env.ZHIPU_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
+  },
+  siliconflow: {
+    label: "SiliconFlow",
+    kind: "openai-compatible",
+    defaultModel: process.env.SILICONFLOW_MODEL || "Qwen/Qwen2.5-VL-72B-Instruct",
+    defaultBaseUrl: process.env.SILICONFLOW_BASE_URL || "https://api.siliconflow.cn/v1",
+    apiKey: process.env.SILICONFLOW_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
+  },
+  openrouter: {
+    label: "OpenRouter",
+    kind: "openai-compatible",
+    defaultModel: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
+    defaultBaseUrl: process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1",
+    apiKey: process.env.OPENROUTER_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
+  },
+  deepseek: {
+    label: "DeepSeek",
+    kind: "openai-compatible",
+    defaultModel: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+    defaultBaseUrl: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com/v1",
+    apiKey: process.env.DEEPSEEK_API_KEY || GENERIC_API_KEY,
+    supportsImages: false,
+    note: "DeepSeek 官方 API 通常为文本模型；截图识别需要其模型/接口支持图片输入。"
   },
   "openai-compatible": {
     label: "OpenAI Compatible",
+    kind: "openai-compatible",
     defaultModel: process.env.OPENAI_COMPATIBLE_MODEL || "",
     defaultBaseUrl: process.env.OPENAI_COMPATIBLE_BASE_URL || "https://api.openai.com/v1",
-    apiKey: process.env.OPENAI_COMPATIBLE_API_KEY || GENERIC_API_KEY
+    apiKey: process.env.OPENAI_COMPATIBLE_API_KEY || GENERIC_API_KEY,
+    supportsImages: true
   }
 };
 
@@ -109,16 +166,19 @@ function getProviderSettings(body) {
   const config = PROVIDER_CONFIG[provider];
   const apiKey = String(body?.apiKey || config.apiKey || "").trim();
   const model = String(body?.model || config.defaultModel || "").trim();
-  const baseUrl = provider === "openai-compatible"
+  const baseUrl = config.kind === "openai-compatible"
     ? normalizeBaseUrl(body?.baseUrl || config.defaultBaseUrl)
     : "";
 
   return {
     provider,
+    kind: config.kind,
     label: config.label,
     apiKey,
     model,
-    baseUrl
+    baseUrl,
+    supportsImages: config.supportsImages,
+    note: config.note || ""
   };
 }
 
@@ -311,16 +371,16 @@ async function convertFormula(settings, imageBase64, mimeType) {
     mimeType
   };
 
-  if (settings.provider === "gemini") {
+  if (settings.kind === "gemini") {
     return convertWithGemini(request);
   }
-  if (settings.provider === "openai") {
+  if (settings.kind === "openai-responses") {
     return convertWithOpenAI(request);
   }
-  if (settings.provider === "anthropic") {
+  if (settings.kind === "anthropic") {
     return convertWithAnthropic(request);
   }
-  if (settings.provider === "openai-compatible") {
+  if (settings.kind === "openai-compatible") {
     return convertWithOpenAICompatible(request);
   }
 
@@ -340,9 +400,12 @@ app.get("/api/health", (req, res) => {
       id,
       {
         label: config.label,
+        kind: config.kind,
         defaultModel: config.defaultModel,
         defaultBaseUrl: config.defaultBaseUrl || "",
-        hasServerKey: Boolean(config.apiKey)
+        hasServerKey: Boolean(config.apiKey),
+        supportsImages: config.supportsImages,
+        note: config.note || ""
       }
     ])
   );
@@ -366,7 +429,7 @@ app.post("/api/convert", async (req, res) => {
     return res.status(400).send(`Missing model for ${settings.label}. Please enter a model name.`);
   }
 
-  if (settings.provider === "openai-compatible" && !settings.baseUrl) {
+  if (settings.kind === "openai-compatible" && !settings.baseUrl) {
     return res.status(400).send("Missing base URL for OpenAI compatible provider.");
   }
 
